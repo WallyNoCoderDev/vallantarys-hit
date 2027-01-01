@@ -532,10 +532,10 @@ function estalo(k,o){const c=Math.min(1,J.combo/50),sobe=SOBE[Math.min(5,J.combo
 // ---------- ela reage ao jogo
 // energia (0 a 1): acende a floresta; carga (0 a 1): enche a barra do especial; esp: batida em que o especial comeca
 const MARCOS={10:'BOA!',25:'INCRÍVEL!',50:'DEMAIS!',75:'IMPARÁVEL!',100:'LENDÁRIA!',150:'SURREAL!',200:'PERFEIÇÃO!',250:'DEUSA DA DANÇA!'},DUR_ESP=20,DUR_CLOSE=5,DUR_MAO=8;
-const novoJogo=()=>({energia:.4,carga:0,esp:-99,esps:0,marco:-99,tomba:-99,close:-99,mao:-99,calma:parteCalma(),reac:{t:-9,k:0},faixa:{t:-9},conf:[],luz:[]});
-// close da mao no cabelo: uma vez por musica, lento, na parte mais calma, nunca no comeco
-function parteCalma(){let m=9e9,r=-1;for(let b=Math.ceil(NB*.4/4)*4;b<NB-DUR_MAO-3;b+=4){let s=0;for(let k=b;k<b+DUR_MAO;k++)s+=(MEIO[k]||0)+(PK.some(z=>k>=z[0]&&k<z[1])?1:0);if(s<m){m=s;r=b}}return r}
-function vigiaMao(x,t){if(J.mao>0||J.calma<0||x<J.calma-6)return;if(x>J.calma-4||noEsp(J.calma)||J.close+DUR_CLOSE>J.calma||x<J.tomba+2){J.calma+=8;if(J.calma>NB-DUR_MAO-3)J.calma=-1;return}J.mao=J.calma;afasta(J.mao,t,DUR_MAO)}
+const novoJogo=()=>({energia:.4,carga:0,esp:-99,esps:0,marco:-99,tomba:-99,close:-99,mao:-99,querMao:false,reac:{t:-9,k:0},faixa:{t:-9},conf:[],luz:[]});
+// close da mao no cabelo: premio de sequencia boa, aos 40 seguidos e a cada 50 depois (90, 140...); reveza com a piscadinha (50, 100...)
+// se cair no especial ou perto de outro close, espera passar; errou, perde
+function vigiaMao(x,t){if(!J.querMao||naMao(x)||noEsp(x)||J.esp>x||x<J.esp+DUR_ESP+6||x<J.close+DUR_CLOSE+6)return;const b=Math.ceil((x+4)/4)*4;if(b+DUR_MAO>NB-3){J.querMao=false;return}J.querMao=false;J.mao=b;afasta(b,t,DUR_MAO)}
 const naMao=x=>J.mao>0&&x<J.mao+DUR_MAO;
 const noEsp=x=>x>=J.esp&&x<J.esp+DUR_ESP;
 // close com piscadinha: -1 fora dele; no especial ele fecha o numero
@@ -548,9 +548,10 @@ function afasta(b,t,dur=DUR_CLOSE){if(J.modo=='teclas')return;const N=nivel(),a=
 function notas(fs,tipo,vo,passo0){if(!ac||window.mudo)return;fs.forEach((f,i)=>{const o=ac.createOscillator(),a=ac.createGain(),h=ac.currentTime+i*passo0;o.type=tipo;o.frequency.value=f;a.gain.setValueAtTime(0,h);a.gain.linearRampToValueAtTime(vo*volume,h+.01);a.gain.exponentialRampToValueAtTime(.0005,h+.32);o.connect(a);a.connect(ac.destination);o.start(h);o.stop(h+.34)})}
 function confete(t,n,forca){for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()-.5)*2.6,f=(.45+Math.random()*.55)*forca;J.conf.push({x:MEIOX,y:J.modo=='teclas'?200:330,vx:Math.cos(a)*f,vy:Math.sin(a)*f,t,z:4+Math.random()*6,c:['#5ff0ff','#ffd34e','#ff5fc0','#fff6e0'][i%4],g:Math.random()*6})}if(J.conf.length>220)J.conf.splice(0,J.conf.length-220)}
 function reage(k,x0,y0,t,antes){const N=nivel(),x=batida(Math.max(0,t)).x;J.reac={t,k};
- if(k==3){if(J.close+DUR_CLOSE>x)J.close=-99;J.energia=Math.max(.04,J.energia-.17);J.carga=Math.max(0,J.carga-.25);if(!noEsp(x)&&x-J.tomba>2.6)J.tomba=x;if(antes>=5){J.faixa={t,a:'PERDEU A SEQUÊNCIA',b:antes+' seguidos',c:'#ff5a6e'};notas([220,165],'sawtooth',.1,.09)}return}
+ if(k==3){if(J.close+DUR_CLOSE>x)J.close=-99;J.querMao=false;if(naMao(x))J.mao=-99;J.energia=Math.max(.04,J.energia-.17);J.carga=Math.max(0,J.carga-.25);if(!noEsp(x)&&x-J.tomba>2.6)J.tomba=x;if(antes>=5){J.faixa={t,a:'PERDEU A SEQUÊNCIA',b:antes+' seguidos',c:'#ff5a6e'};notas([220,165],'sawtooth',.1,.09)}return}
  J.energia=Math.min(1,J.energia+[.035,.02,.008][k]);J.luz.push({x:x0,y:y0,t,c:CJ[k]});if(J.luz.length>12)J.luz.shift();
  if(!noEsp(x)&&J.esp<x)J.carga=Math.min(1,J.carga+[1,.6,.3][k]/N.carga);
+ if(J.combo%50==40)J.querMao=true;
  const m=MARCOS[J.combo];if(m){J.marco=Math.floor(x)+1;J.faixa={t,a:m,b:J.combo+' seguidos',c:'#ffd34e'};confete(t,46,420);const b=Math.floor(x)+6;if(J.combo%50==0&&J.carga<.8&&!noEsp(x)&&!naMao(x)&&b+DUR_CLOSE<NB-2){J.close=b;afasta(b,t)}notas([660,880,1320],'triangle',.16,.07)}
  if(J.carga>=1&&!noEsp(x)&&!naMao(x)&&J.esp<x&&x>J.close+DUR_CLOSE&&Math.floor(x)+1+DUR_ESP<NB-2){J.esp=Math.floor(x)+1;J.esps++;J.carga=0;ES[0]=J.esp;ES[1]=J.esp+11;ES[2]=J.esp+15;afasta(J.esp+15,t);J.faixa={t:BT[J.esp],a:'ESPECIAL!',b:'pontos em dobro',c:'#ff5fc0',g:1};confete(BT[J.esp],90,560);notas([523,659,784,1047,1319],'triangle',.18,.06)}}
 // a danca pergunta aqui qual passo fazer
